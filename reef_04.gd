@@ -3,12 +3,8 @@ extends "res://reef_03.gd"
 class SwimHUD extends Control:
 	var stick := Vector2.ZERO
 	func joystick_center() -> Vector2:
-		var safe_area := DisplayServer.get_display_safe_area()
-		if safe_area.size == Vector2.ZERO:
-			return Vector2(94.0, size.y - 94.0)
-		var viewport_size := get_viewport().get_visible_rect().size
-		var scale_to_canvas := size / viewport_size
-		return Vector2(safe_area.position.x + 94.0, safe_area.end.y - 94.0) * scale_to_canvas
+		# Use canvas coordinates, independent of the host editor's physical screen.
+		return Vector2(110.0, size.y - 94.0)
 
 	func _draw() -> void:
 		var c := joystick_center()
@@ -66,7 +62,6 @@ func touch(id: int,p: Vector2,pressed: bool) -> void:
 		hud.queue_redraw()
 		return
 	fingers[id]=p
-	var s := hud.size
 	if joy_id == -1 and p.distance_to(hud.joystick_center()) < 90:
 		joy_id=id
 		roles[id]="stick"
