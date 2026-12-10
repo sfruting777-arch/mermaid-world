@@ -21,10 +21,10 @@ roughness = 0.25
 
 [sub_resource type="PlaneMesh" id="WaterMesh"]
 material = SubResource("WaterMaterial")
-size = Vector2(80, 80)
+size = Vector2(400, 400)
 
 [sub_resource type="StandardMaterial3D" id="RockMaterial"]
-albedo_color = Color(0.52, 0.43, 0.34, 1)
+albedo_color = Color(0.95, 0.52, 0.12, 1)
 roughness = 0.9
 
 [sub_resource type="SphereMesh" id="RockMesh"]
@@ -53,3 +53,14 @@ mesh = SubResource("RockMesh")
 position = Vector3(0, 5, 10)
 rotation_degrees = Vector3(-25, 0, 0)
 current = true
+
+[node name="SyncTest" type="CanvasLayer" parent="."]
+
+[node name="VersionLabel" type="Label" parent="SyncTest"]
+offset_left = 20.0
+offset_top = 16.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+text = "MERMAID WORLD | SYNC TEST 02"
