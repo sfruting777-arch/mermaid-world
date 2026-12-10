@@ -1,66 +1,298 @@
-[gd_scene load_steps=8 format=3]
-
-[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
-sky_top_color = Color(0.12, 0.44, 0.75, 1)
-sky_horizon_color = Color(0.55, 0.85, 0.9, 1)
-
-[sub_resource type="Sky" id="Sky"]
-sky_material = SubResource("SkyMaterial")
+[gd_scene load_steps=13 format=3]
 
 [sub_resource type="Environment" id="Environment"]
-background_mode = 2
-sky = SubResource("Sky")
+background_mode = 1
+background_color = Color(0.055, 0.29, 0.39, 1)
+background_energy_multiplier = 0.65
 ambient_light_source = 3
-ambient_light_color = Color(0.65, 0.83, 1, 1)
-ambient_light_energy = 0.65
+ambient_light_color = Color(0.36, 0.7, 0.78, 1)
+ambient_light_energy = 0.85
+tonemap_mode = 2
+tonemap_exposure = 1.05
+tonemap_white = 1.3
+fog_enabled = true
+fog_light_color = Color(0.16, 0.55, 0.64, 1)
+fog_light_energy = 0.75
+fog_density = 0.018
+fog_sky_affect = 0.7
+fog_depth_begin = 12.0
+fog_depth_end = 48.0
 
-[sub_resource type="StandardMaterial3D" id="WaterMaterial"]
-albedo_color = Color(0.04, 0.55, 0.62, 1)
-metallic = 0.25
-roughness = 0.25
+[sub_resource type="StandardMaterial3D" id="SandMaterial"]
+albedo_color = Color(0.69, 0.58, 0.38, 1)
+roughness = 0.82
 
-[sub_resource type="PlaneMesh" id="WaterMesh"]
-material = SubResource("WaterMaterial")
-size = Vector2(400, 400)
+[sub_resource type="PlaneMesh" id="SandMesh"]
+material = SubResource("SandMaterial")
+size = Vector2(70, 70)
+subdivide_width = 12
+subdivide_depth = 12
+
+[sub_resource type="StandardMaterial3D" id="SandAccentMaterial"]
+albedo_color = Color(0.56, 0.46, 0.3, 1)
+roughness = 0.9
+
+[sub_resource type="SphereMesh" id="SandMoundMesh"]
+material = SubResource("SandAccentMaterial")
+radius = 1.0
+height = 2.0
+radial_segments = 32
+rings = 16
 
 [sub_resource type="StandardMaterial3D" id="RockMaterial"]
-albedo_color = Color(0.95, 0.52, 0.12, 1)
-roughness = 0.9
+albedo_color = Color(0.25, 0.31, 0.32, 1)
+roughness = 0.96
 
 [sub_resource type="SphereMesh" id="RockMesh"]
 material = SubResource("RockMaterial")
-radius = 1.5
+radius = 1.0
 height = 2.0
+radial_segments = 16
+rings = 8
+
+[sub_resource type="StandardMaterial3D" id="KelpMaterial"]
+albedo_color = Color(0.045, 0.29, 0.2, 1)
+roughness = 0.72
+
+[sub_resource type="CylinderMesh" id="KelpMesh"]
+material = SubResource("KelpMaterial")
+top_radius = 0.055
+bottom_radius = 0.14
+height = 2.2
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="CoralMaterial"]
+albedo_color = Color(0.92, 0.36, 0.43, 1)
+roughness = 0.65
+emission_enabled = true
+emission = Color(0.2, 0.025, 0.045, 1)
+emission_energy_multiplier = 0.35
+
+[sub_resource type="StandardMaterial3D" id="CoralPurpleMaterial"]
+albedo_color = Color(0.52, 0.35, 0.69, 1)
+roughness = 0.62
+emission_enabled = true
+emission = Color(0.06, 0.025, 0.13, 1)
+emission_energy_multiplier = 0.3
+
+[sub_resource type="SphereMesh" id="CoralBulbMesh"]
+material = SubResource("CoralMaterial")
+radius = 0.48
+height = 0.96
+radial_segments = 16
+rings = 8
+
+[sub_resource type="CylinderMesh" id="CoralBranchMesh"]
+material = SubResource("CoralPurpleMaterial")
+top_radius = 0.13
+bottom_radius = 0.22
+height = 1.65
+radial_segments = 10
+rings = 4
 
 [node name="Lagoon" type="Node3D"]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-50, -35, 0)
+[node name="UnderwaterSun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -38, 0)
+light_color = Color(0.65, 0.88, 1, 1)
+light_energy = 1.35
 shadow_enabled = true
+directional_shadow_max_distance = 45.0
 
-[node name="Water" type="MeshInstance3D" parent="."]
-mesh = SubResource("WaterMesh")
+[node name="CausticFill" type="OmniLight3D" parent="."]
+position = Vector3(-3, 5, 2)
+light_color = Color(0.28, 0.78, 0.82, 1)
+light_energy = 1.5
+omni_range = 18.0
 
-[node name="IslandRock" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.25, 0)
-scale = Vector3(2, 0.8, 1.5)
+[node name="Seafloor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -1.2, 0)
+mesh = SubResource("SandMesh")
+
+[node name="SandMounds" type="Node3D" parent="."]
+
+[node name="MoundLeft" type="MeshInstance3D" parent="SandMounds"]
+position = Vector3(-7.5, -1.55, 2.5)
+scale = Vector3(3.5, 0.38, 2.0)
+mesh = SubResource("SandMoundMesh")
+
+[node name="MoundBack" type="MeshInstance3D" parent="SandMounds"]
+position = Vector3(4.8, -1.64, -6.5)
+scale = Vector3(4.6, 0.28, 2.4)
+mesh = SubResource("SandMoundMesh")
+
+[node name="MoundFront" type="MeshInstance3D" parent="SandMounds"]
+position = Vector3(5.8, -1.62, 5.2)
+scale = Vector3(3.1, 0.3, 1.6)
+mesh = SubResource("SandMoundMesh")
+
+[node name="Rocks" type="Node3D" parent="."]
+
+[node name="RockTall" type="MeshInstance3D" parent="Rocks"]
+position = Vector3(-4.2, -0.45, -2.7)
+rotation_degrees = Vector3(8, -24, 16)
+scale = Vector3(1.5, 0.86, 1.1)
 mesh = SubResource("RockMesh")
 
+[node name="RockFront" type="MeshInstance3D" parent="Rocks"]
+position = Vector3(2.8, -0.66, 2.7)
+rotation_degrees = Vector3(-8, 27, 13)
+scale = Vector3(1.18, 0.54, 0.82)
+mesh = SubResource("RockMesh")
+
+[node name="RockSmallLeft" type="MeshInstance3D" parent="Rocks"]
+position = Vector3(-1.8, -0.82, 3.6)
+rotation_degrees = Vector3(0, 48, -12)
+scale = Vector3(0.72, 0.36, 0.58)
+mesh = SubResource("RockMesh")
+
+[node name="RockBackRight" type="MeshInstance3D" parent="Rocks"]
+position = Vector3(5.4, -0.56, -3.0)
+rotation_degrees = Vector3(13, 9, 20)
+scale = Vector3(1.05, 0.66, 1.32)
+mesh = SubResource("RockMesh")
+
+[node name="RockFar" type="MeshInstance3D" parent="Rocks"]
+position = Vector3(-8.2, -0.68, -7.5)
+rotation_degrees = Vector3(-5, 33, 4)
+scale = Vector3(1.1, 0.52, 0.75)
+mesh = SubResource("RockMesh")
+
+[node name="SeaweedGroveA" type="Node3D" parent="."]
+position = Vector3(-5.5, -0.1, -1.2)
+
+[node name="BladeA" type="MeshInstance3D" parent="SeaweedGroveA"]
+rotation_degrees = Vector3(0, 0, -13)
+mesh = SubResource("KelpMesh")
+
+[node name="BladeB" type="MeshInstance3D" parent="SeaweedGroveA"]
+position = Vector3(0.38, -0.2, 0.18)
+rotation_degrees = Vector3(0, 18, 12)
+scale = Vector3(0.8, 0.82, 0.8)
+mesh = SubResource("KelpMesh")
+
+[node name="BladeC" type="MeshInstance3D" parent="SeaweedGroveA"]
+position = Vector3(-0.42, -0.28, 0.2)
+rotation_degrees = Vector3(0, -15, -22)
+scale = Vector3(0.68, 0.72, 0.68)
+mesh = SubResource("KelpMesh")
+
+[node name="SeaweedGroveB" type="Node3D" parent="."]
+position = Vector3(0.2, -0.1, -5.5)
+rotation_degrees = Vector3(0, 28, 0)
+
+[node name="BladeA" type="MeshInstance3D" parent="SeaweedGroveB"]
+rotation_degrees = Vector3(0, 0, 16)
+scale = Vector3(0.75, 0.9, 0.75)
+mesh = SubResource("KelpMesh")
+
+[node name="BladeB" type="MeshInstance3D" parent="SeaweedGroveB"]
+position = Vector3(0.32, -0.32, 0.1)
+rotation_degrees = Vector3(0, 0, -18)
+scale = Vector3(0.62, 0.62, 0.62)
+mesh = SubResource("KelpMesh")
+
+[node name="SeaweedGroveC" type="Node3D" parent="."]
+position = Vector3(6.7, -0.1, -0.8)
+rotation_degrees = Vector3(0, -22, 0)
+
+[node name="BladeA" type="MeshInstance3D" parent="SeaweedGroveC"]
+rotation_degrees = Vector3(0, 0, 10)
+scale = Vector3(0.7, 0.8, 0.7)
+mesh = SubResource("KelpMesh")
+
+[node name="BladeB" type="MeshInstance3D" parent="SeaweedGroveC"]
+position = Vector3(-0.36, -0.25, 0.16)
+rotation_degrees = Vector3(0, 0, -16)
+scale = Vector3(0.62, 0.72, 0.62)
+mesh = SubResource("KelpMesh")
+
+[node name="SeaweedGroveD" type="Node3D" parent="."]
+position = Vector3(-2.2, -0.2, 5.0)
+rotation_degrees = Vector3(0, 34, 0)
+
+[node name="BladeA" type="MeshInstance3D" parent="SeaweedGroveD"]
+rotation_degrees = Vector3(0, 0, 18)
+scale = Vector3(0.62, 0.7, 0.62)
+mesh = SubResource("KelpMesh")
+
+[node name="BladeB" type="MeshInstance3D" parent="SeaweedGroveD"]
+position = Vector3(0.27, -0.34, 0.14)
+rotation_degrees = Vector3(0, 0, -12)
+scale = Vector3(0.5, 0.52, 0.5)
+mesh = SubResource("KelpMesh")
+
+[node name="SeaweedGroveE" type="Node3D" parent="."]
+position = Vector3(7.3, -0.2, 4.8)
+rotation_degrees = Vector3(0, -20, 0)
+
+[node name="BladeA" type="MeshInstance3D" parent="SeaweedGroveE"]
+rotation_degrees = Vector3(0, 0, -12)
+scale = Vector3(0.58, 0.67, 0.58)
+mesh = SubResource("KelpMesh")
+
+[node name="CoralGarden" type="Node3D" parent="."]
+
+[node name="CoralBloom" type="Node3D" parent="CoralGarden"]
+position = Vector3(-2.7, -0.7, 0.6)
+rotation_degrees = Vector3(0, -18, 0)
+
+[node name="BulbCenter" type="MeshInstance3D" parent="CoralGarden/CoralBloom"]
+position = Vector3(0, 0.34, 0)
+mesh = SubResource("CoralBulbMesh")
+
+[node name="BulbLeft" type="MeshInstance3D" parent="CoralGarden/CoralBloom"]
+position = Vector3(-0.48, 0.04, 0.12)
+scale = Vector3(0.68, 0.68, 0.68)
+mesh = SubResource("CoralBulbMesh")
+
+[node name="BulbRight" type="MeshInstance3D" parent="CoralGarden/CoralBloom"]
+position = Vector3(0.48, 0.05, -0.08)
+scale = Vector3(0.72, 0.72, 0.72)
+mesh = SubResource("CoralBulbMesh")
+
+[node name="PurpleFan" type="Node3D" parent="CoralGarden"]
+position = Vector3(3.9, -0.45, -1.3)
+rotation_degrees = Vector3(0, 22, 0)
+
+[node name="BranchCenter" type="MeshInstance3D" parent="CoralGarden/PurpleFan"]
+position = Vector3(0, 0.28, 0)
+mesh = SubResource("CoralBranchMesh")
+
+[node name="BranchLeft" type="MeshInstance3D" parent="CoralGarden/PurpleFan"]
+position = Vector3(-0.38, 0.3, 0)
+rotation_degrees = Vector3(0, 0, 27)
+scale = Vector3(0.72, 0.82, 0.72)
+mesh = SubResource("CoralBranchMesh")
+
+[node name="BranchRight" type="MeshInstance3D" parent="CoralGarden/PurpleFan"]
+position = Vector3(0.4, 0.25, 0)
+rotation_degrees = Vector3(0, 0, -25)
+scale = Vector3(0.68, 0.76, 0.68)
+mesh = SubResource("CoralBranchMesh")
+
+[node name="CoralPebble" type="MeshInstance3D" parent="CoralGarden"]
+position = Vector3(6.0, -0.82, 2.0)
+scale = Vector3(0.8, 0.44, 0.8)
+mesh = SubResource("CoralBulbMesh")
+
 [node name="Camera3D" type="Camera3D" parent="."]
-position = Vector3(0, 5, 10)
-rotation_degrees = Vector3(-25, 0, 0)
+position = Vector3(12, 7.5, 15)
+rotation_degrees = Vector3(-21, 38, 0)
 current = true
+fov = 62.0
 
-[node name="SyncTest" type="CanvasLayer" parent="."]
+[node name="TitleOverlay" type="CanvasLayer" parent="."]
 
-[node name="VersionLabel" type="Label" parent="SyncTest"]
-offset_left = 20.0
-offset_top = 16.0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
-text = "MERMAID WORLD | SYNC TEST 02"
+[node name="VersionLabel" type="Label" parent="TitleOverlay"]
+offset_left = 24.0
+offset_top = 20.0
+theme_override_colors/font_color = Color(0.78, 0.95, 1, 0.9)
+theme_override_colors/font_outline_color = Color(0.02, 0.14, 0.2, 0.8)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
+text = "MERMAID WORLD"
