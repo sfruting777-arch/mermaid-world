@@ -8,14 +8,6 @@ class SwimHUD extends Control:
 		draw_arc(c,59,0,TAU,64,Color(0.65,0.95,1,0.75),2,true)
 		draw_circle(c+stick*44,23,Color(0.45,0.86,0.91,0.85))
 		var font := ThemeDB.fallback_font
-		for i in range(2):
-			var p := Vector2(size.x-60,size.y-144+i*72)
-			draw_circle(p,30,Color(0.03,0.17,0.23,0.68))
-			draw_arc(p,30,0,TAU,48,Color(0.65,0.95,1,0.75),2,true)
-			var d := -1.0 if i==0 else 1.0
-			draw_line(p+Vector2(0,-12*d),p+Vector2(0,12*d),Color.WHITE,3,true)
-			draw_line(p+Vector2(-9,3*d),p+Vector2(0,12*d),Color.WHITE,3,true)
-			draw_line(p+Vector2(9,3*d),p+Vector2(0,12*d),Color.WHITE,3,true)
 		draw_string(font,Vector2(24,46),"SWIM / DRAG TO LOOK / PINCH TO ZOOM",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color(0.85,0.97,1,0.9))
 
 var hud: SwimHUD
@@ -26,7 +18,6 @@ var yaw := 0.0
 var pitch := -0.08
 var velocity := Vector3.ZERO
 var target_fov := 72.0
-var ascend := 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -72,10 +63,6 @@ func touch(id: int,p: Vector2,pressed: bool) -> void:
 		joy_id=id
 		roles[id]="stick"
 		update_stick(p)
-	elif p.distance_to(Vector2(s.x-60,s.y-144))<36:
-		roles[id]="up"
-	elif p.distance_to(Vector2(s.x-60,s.y-72))<36:
-		roles[id]="down"
 	else:
 		roles[id]="look"
 
@@ -112,11 +99,7 @@ func _process(delta: float) -> void:
 	var move := hud.stick if hud != null else Vector2.ZERO
 	move += Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	move=move.limit_length(1)
-	ascend=0.0
-	for role in roles.values():
-		if role=="up": ascend+=1
-		if role=="down": ascend-=1
-	var desired := (camera.basis.x*move.x+camera.basis.z*move.y)*4.5+Vector3.UP*ascend*3.0
+	var desired := (camera.basis.x*move.x+camera.basis.z*move.y)*4.5
 	velocity=velocity.lerp(desired,1.0-exp(-5.0*delta))
 	camera.position+=velocity*delta
 	camera.position.x=clampf(camera.position.x,-30,30)
