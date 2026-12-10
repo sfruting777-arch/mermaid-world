@@ -2,8 +2,16 @@ extends "res://reef_03.gd"
 
 class SwimHUD extends Control:
 	var stick := Vector2.ZERO
+	func joystick_center() -> Vector2:
+		var safe_area := DisplayServer.get_display_safe_area()
+		if safe_area.size == Vector2.ZERO:
+			return Vector2(94.0, size.y - 94.0)
+		var viewport_size := get_viewport().get_visible_rect().size
+		var scale_to_canvas := size / viewport_size
+		return Vector2(safe_area.position.x + 94.0, safe_area.end.y - 94.0) * scale_to_canvas
+
 	func _draw() -> void:
-		var c := Vector2(94, size.y-94)
+		var c := joystick_center()
 		draw_circle(c, 59, Color(0.03,0.17,0.23,0.52))
 		draw_arc(c,59,0,TAU,64,Color(0.65,0.95,1,0.75),2,true)
 		draw_circle(c+stick*44,23,Color(0.45,0.86,0.91,0.85))
@@ -59,7 +67,7 @@ func touch(id: int,p: Vector2,pressed: bool) -> void:
 		return
 	fingers[id]=p
 	var s := hud.size
-	if joy_id == -1 and p.distance_to(Vector2(94,s.y-94))<90:
+	if joy_id == -1 and p.distance_to(hud.joystick_center()) < 90:
 		joy_id=id
 		roles[id]="stick"
 		update_stick(p)
@@ -67,7 +75,7 @@ func touch(id: int,p: Vector2,pressed: bool) -> void:
 		roles[id]="look"
 
 func update_stick(p: Vector2) -> void:
-	hud.stick=((p-Vector2(94,hud.size.y-94))/44.0).limit_length(1.0)
+	hud.stick = ((p - hud.joystick_center()) / 44.0).limit_length(1.0)
 	hud.queue_redraw()
 
 func drag(id: int,p: Vector2) -> void:
