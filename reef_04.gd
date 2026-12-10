@@ -18,6 +18,7 @@ var hud: SwimHUD
 var fingers: Dictionary = {}
 var roles: Dictionary = {}
 var joy_id := -1
+var joy_blocked_time := 0.0
 var yaw := 0.0
 var pitch := -0.08
 var velocity := Vector3.ZERO
@@ -39,7 +40,7 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if hud == null: return
 	if event is InputEventScreenTouch:
-		touch(event.index,event.position,event.pressed)
+		touch(event.index,event.position,event.pressed and not event.canceled)
 	elif event is InputEventScreenDrag:
 		drag(event.index,event.position)
 	elif event is InputEventMouseButton and not OS.has_feature("mobile"):
@@ -61,6 +62,9 @@ func touch(id: int,p: Vector2,pressed: bool) -> void:
 			hud.stick=Vector2.ZERO
 		hud.queue_redraw()
 		return
+	# A new press on the joystick can recover a lost release event.
+	if p.distance_to(hud.joystick_center()) < 90 and joy_id != -1:
+		release_stick()
 	fingers[id]=p
 	if joy_id == -1 and p.distance_to(hud.joystick_center()) < 90:
 		joy_id=id
@@ -69,7 +73,18 @@ func touch(id: int,p: Vector2,pressed: bool) -> void:
 	else:
 		roles[id]="look"
 
+func release_stick() -> void:
+	if joy_id != -1:
+		fingers.erase(joy_id)
+		roles.erase(joy_id)
+	joy_id=-1
+	joy_blocked_time=0.0
+	if hud != null:
+		hud.stick=Vector2.ZERO
+		hud.queue_redraw()
+
 func update_stick(p: Vector2) -> void:
+	joy_blocked_time=0.0
 	hud.stick = ((p - hud.joystick_center()) / 44.0).limit_length(1.0)
 	hud.queue_redraw()
 
@@ -104,17 +119,23 @@ func _process(delta: float) -> void:
 	move=move.limit_length(1)
 	var desired := (camera.basis.x*move.x+camera.basis.z*move.y)*4.5
 	velocity=velocity.lerp(desired,1.0-exp(-5.0*delta))
+	var previous_position := camera.position
 	camera.position+=velocity*delta
 	camera.position.x=clampf(camera.position.x,-30,30)
 	camera.position.z=clampf(camera.position.z,-40,15)
 	camera.position.y=clampf(camera.position.y,0.9,15)
+	# Release a stuck input when swimming directly into a world boundary.
+	if joy_id != -1 and desired.length() > 1.0 and camera.position.distance_to(previous_position) < delta * 0.35:
+		joy_blocked_time += delta
+		if joy_blocked_time > 0.65:
+			release_stick()
+	else:
+		joy_blocked_time=0.0
 	camera.fov=lerpf(camera.fov,target_fov,1.0-exp(-9.0*delta))
 
 func _notification(what: int) -> void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		fingers.clear()
 		roles.clear()
-		joy_id=-1
-		if hud != null:
-			hud.stick=Vector2.ZERO
-			hud.queue_redraw()
+		release_stick()
+		velocity=Vector3.ZERO
