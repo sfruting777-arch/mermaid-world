@@ -189,6 +189,7 @@ render_mode unshaded,cull_disabled;
 uniform float night_mix = 0.0;
 uniform float ship_lights = 0.0;
 uniform vec2 ship_waterline = vec2(0.0);
+uniform bool liner_afloat = false;
 varying vec3 wp;
 
 vec2 hash_grad(vec2 p){
@@ -275,6 +276,22 @@ void fragment(){
     *smoothstep(-1.5,0.5,forward)*(1.0-smoothstep(2.0,15.0,forward));
    float broken_glint=smoothstep(0.17,0.54,swell.x*0.48+chop.x+ripple.x*0.33+0.25);
    col+=vec3(0.23,0.11,0.029)*reflection*broken_glint*ship_lights;
+  }
+  if(liner_afloat){
+   vec2 offset=p-ship_waterline;
+   vec2 along=vec2(0.882,0.471);
+   vec2 across=vec2(-along.y,along.x);
+   float lengthwise=dot(offset,along);
+   float side=dot(offset,across);
+   float front=offset.y-lengthwise*along.y;
+   float range=1.0-smoothstep(8.5,14.5,abs(lengthwise+chop.x*1.8));
+   float streak=clamp((swell.x*0.54+chop.x+ripple.x*0.2+0.18)*1.9,0.0,1.0);
+   float reflected=range*smoothstep(1.7,3.3,front)*(1.0-smoothstep(3.4,13.4,front));
+   col+=vec3(0.39,0.22,0.075)*reflected*streak*night_mix;
+   float wake_width=3.0+clamp(-lengthwise-3.0,0.0,24.0)*0.11;
+   float wake_edge=1.0-smoothstep(0.17,1.48,abs(abs(side)-wake_width-chop.x*0.45));
+   float foam=wake_edge*smoothstep(-29.0,-12.0,lengthwise)*(1.0-smoothstep(7.0,13.8,lengthwise));
+   col+=mix(vec3(0.12,0.17,0.17),vec3(0.028,0.049,0.074),night_mix)*foam*(0.25+0.75*streak);
   }
   ALBEDO=col;
  }else{
