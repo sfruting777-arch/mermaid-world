@@ -187,6 +187,8 @@ func build_surface() -> void:
 	var mat := shader_material("""shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform float night_mix = 0.0;
+uniform float ship_lights = 0.0;
+uniform vec2 ship_waterline = vec2(0.0);
 varying vec3 wp;
 
 vec2 hash_grad(vec2 p){
@@ -266,6 +268,14 @@ void fragment(){
   vec3 sparkle=mix(vec3(0.94,0.79,0.52),vec3(0.50,0.67,0.92),night_mix);
   col=mix(sea,reflected_sky,fr)+sparkle*(pow(glint,75.0)*0.8+pow(glint,12.0)*0.10);
   col=mix(col,mix(vec3(0.60,0.76,0.84),vec3(0.045,0.085,0.16),night_mix),smoothstep(65.0,115.0,dist));
+  if(ship_lights>0.0){
+   vec2 offset=p-ship_waterline;
+   float forward=offset.y-1.0;
+   float reflection=(1.0-smoothstep(6.0,12.0,abs(offset.x+chop.x*2.8)))
+    *smoothstep(-1.5,0.5,forward)*(1.0-smoothstep(2.0,15.0,forward));
+   float broken_glint=smoothstep(0.17,0.54,swell.x*0.48+chop.x+ripple.x*0.33+0.25);
+   col+=vec3(0.23,0.11,0.029)*reflection*broken_glint*ship_lights;
+  }
   ALBEDO=col;
  }else{
   ALBEDO=underwater;

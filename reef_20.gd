@@ -35,6 +35,7 @@ func _ready() -> void:
 render_mode cull_disabled;
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_disable;
 uniform float phase = 0.0;
+uniform float night_glow = 0.0;
 void vertex(){
  // Fish nose points along +Z, tail along -Z.
  float w=smoothstep(0.35,1.85,1.0-VERTEX.z);
@@ -45,6 +46,8 @@ void vertex(){
 }
 void fragment(){
  ALBEDO=texture(skin,UV).rgb;
+ float markings=smoothstep(0.14,0.68,max(ALBEDO.r,max(ALBEDO.g,ALBEDO.b)));
+ EMISSION=ALBEDO*night_glow*mix(0.08,0.35,markings);
  ROUGHNESS=0.76;
  SPECULAR=0.24;
 }
