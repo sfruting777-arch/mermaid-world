@@ -1,0 +1,21 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reef · Русалка</title>
+<style>body{margin:0;color:white;background:radial-gradient(ellipse at 50% 40%,#38616c,#10262d 75%);font:16px system-ui}model-viewer{width:100vw;height:100vh;height:100dvh}footer{position:fixed;bottom:3%;width:100%;text-align:center}a{color:white}</style>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<model-viewer camera-controls autoplay camera-orbit="40deg 85deg auto" alt="Русалка с анимированным хвостом"></model-viewer>
+<footer><span>Загрузка русалки…</span> <a hidden download="Pearl_Mermaid_Rig.glb">Скачать GLB</a></footer>
+<script type="module">
+const model=document.querySelector('model-viewer'),status=document.querySelector('span'),link=document.querySelector('a');
+try {
+ const parts=[];
+ for(let i=0;i<33;i+=6){
+  parts.push(...await Promise.all(Array.from({length:Math.min(6,33-i)},async(_,j)=>{
+   const r=await fetch('./swim-'+String(i+j).padStart(2,'0'));
+   if(!r.ok)throw Error();return r.arrayBuffer();
+  })));
+  status.textContent='Загрузка '+Math.round(parts.length/33*100)+'%';
+ }
+ const blob=new Blob(parts,{type:'model/gltf-binary'});if(blob.size!==12513696)throw Error();
+ const url=URL.createObjectURL(blob);link.href=url;link.hidden=false;
+ model.addEventListener('load',()=>{model.play();status.textContent='Поверни пальцем · '});model.src=url;
+} catch {status.textContent='Ошибка загрузки. Обнови страницу.'}
+</script></html>
