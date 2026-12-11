@@ -163,7 +163,15 @@ func spawn_crabs18() -> void:
 		root.position=home
 		var scale_crab := beach_rng.randf_range(0.74,1.12)
 		root.scale=Vector3.ONE*scale_crab
-		var body_mat := material(Color(0.59,0.16,0.075).lerp(Color(0.83,0.40,0.15),beach_rng.randf()))
+		var body_color := Color(0.59,0.16,0.075).lerp(Color(0.83,0.40,0.15),beach_rng.randf())
+		crabs18.append(root)
+		crab_homes18.append(home)
+		crab_radii18.append(radius)
+		if install_crab_model(root):
+			crab_legs18.append([])
+			crab_claws18.append([])
+			continue
+		var body_mat := material(body_color)
 		var leg_mat := material(Color(0.54,0.22,0.11))
 		var underside := material(Color(0.84,0.48,0.26))
 		crab_oval18(root,oval,underside,Vector3(0,0.15,0),Vector3(0.42,0.14,0.30))
@@ -192,11 +200,11 @@ func spawn_crabs18() -> void:
 			claws.append(arm)
 			crab_oval18(root,oval,body_mat,Vector3(sign_x*0.095,0.34,-0.135),Vector3(0.045,0.13,0.045))
 			crab_oval18(root,oval,dark,Vector3(sign_x*0.095,0.40,-0.15),Vector3(0.063,0.063,0.063))
-		crabs18.append(root)
-		crab_homes18.append(home)
-		crab_radii18.append(radius)
 		crab_legs18.append(legs)
 		crab_claws18.append(claws)
+
+func install_crab_model(_root: Node3D) -> bool:
+	return false
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -219,6 +227,6 @@ func _process(delta: float) -> void:
 			var phase := crab_clock18*8.5+float(j)*PI*0.75+float(i)
 			leg.rotation.y=sin(phase)*0.28*side
 			leg.rotation.z=maxf(0.0,sin(phase))*0.23*side
-		for j in range(2):
+		for j in range(crab_claws18[i].size()):
 			var claw: Node3D=crab_claws18[i][j]
 			claw.rotation.y=sin(crab_clock18*2.1+float(i+j))*0.20
