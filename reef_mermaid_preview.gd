@@ -1,14 +1,31 @@
 extends "res://reef_23.gd"
 
-# Only this scene changes the Reef camera. Original numbered scenes remain untouched.
+const CHARACTER_SCALE := 2.65
+const HAIR_MOON_MASK = preload("res://mermaid-test/hair_moon_mask.png")
+const FOLLOW := 0
+const ORBIT := 1
+const FACE := 2
+
 var swimmer: Node3D
 var pose_pivot: Node3D
 var swim_clip: AnimationPlayer
+var mermaid_rig: Skeleton3D
+var arm_ids: Dictionary = {}
+var moon_materials: Array[StandardMaterial3D] = []
 var follow_camera: Camera3D
-var side_view := false
-var side_button: Button
+var orbit_button: Button
+var face_button: Button
+var mode_hint: Label
+var view_mode := FOLLOW
 var view_mix := 0.0
+var face_mix := 0.0
+var orbit_yaw := 1.15
+var orbit_pitch := 0.12
+var shown_yaw := 0.0
+var shown_pitch := 0.0
 var pace := 0.0
+var stroke_clock := 0.0
+var surface_blend := 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -20,6 +37,8 @@ func _ready() -> void:
 	follow_camera.near = 0.10
 	add_child(follow_camera)
 	follow_camera.make_current()
+	if dog_status != null:
+		dog_status.hide()
 	var layer := CanvasLayer.new()
 	layer.layer = 13
 	add_child(layer)
@@ -27,24 +46,28 @@ func _ready() -> void:
 	layer.add_child(controls)
 	controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var caption := Label.new()
-	caption.text = "REEF 23 / MERMAID PLAYTEST"
-	caption.position = Vector2(24, 59)
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	caption.add_theme_font_size_override("font_size", 14)
-	caption.add_theme_color_override("font_color", Color("#b8eef4"))
-	controls.add_child(caption)
-	side_button = Button.new()
-	controls.add_child(side_button)
-	side_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	side_button.offset_left = -160
-	side_button.offset_right = -16
-	side_button.offset_top = 145
-	side_button.offset_bottom = 187
-	side_button.text = "SIDE VIEW"
-	side_button.focus_mode = Control.FOCUS_NONE
-	side_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mode_hint = Label.new()
+	mode_hint.position = Vector2(24, 57)
+	mode_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mode_hint.add_theme_font_size_override("font_size", 14)
+	mode_hint.add_theme_color_override("font_color", Color("#b8eef4"))
+	controls.add_child(mode_hint)
+	orbit_button = make_inspect_button(controls, 145.0)
+	face_button = make_inspect_button(controls, 194.0)
+	set_view_mode(FOLLOW)
 	update_mermaid_view(0.0)
+
+func make_inspect_button(controls: Control, offset: float) -> Button:
+	var button := Button.new()
+	controls.add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	button.offset_left = -160
+	button.offset_right = -16
+	button.offset_top = offset
+	button.offset_bottom = offset + 42.0
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return button
 
 func load_mermaid_for_preview() -> bool:
 	var bytes := PackedByteArray()
@@ -66,6 +89,7 @@ func load_mermaid_for_preview() -> bool:
 			if String(clip).contains("Swim"):
 				swim_clip = player
 				player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+				player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 				player.play(clip)
 				break
 		if swim_clip != null:
@@ -79,54 +103,158 @@ func load_mermaid_for_preview() -> bool:
 	pose_pivot = Node3D.new()
 	swimmer.add_child(pose_pivot)
 	model.name = "RiggedMermaid"
-	model.scale = Vector3.ONE * 1.85
+	model.scale = Vector3.ONE * CHARACTER_SCALE
 	pose_pivot.add_child(model)
+	for found in model.find_children("*", "Skeleton3D", true, false):
+		mermaid_rig = found as Skeleton3D
+		break
+	if mermaid_rig != null:
+		for bone_name in ["Head", "UpperArm_L", "Forearm_L", "Hand_L", "UpperArm_R", "Forearm_R", "Hand_R"]:
+			arm_ids[bone_name] = mermaid_rig.find_bone(bone_name)
+	for found in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := found as MeshInstance3D
+		if mesh.mesh == null:
+			continue
+		for index in range(mesh.mesh.get_surface_count()):
+			var original := mesh.get_active_material(index) as StandardMaterial3D
+			if original == null:
+				continue
+			var material := original.duplicate() as StandardMaterial3D
+			material.emission_enabled = true
+			material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			material.emission_texture = HAIR_MOON_MASK
+			material.emission = Color("#9ebeff")
+			material.emission_energy_multiplier = 0.0
+			mesh.set_surface_override_material(index, material)
+			moon_materials.append(material)
 	return true
 
 func _input(event: InputEvent) -> void:
-	if side_button != null:
-		if event is InputEventScreenTouch and event.pressed and not event.canceled and side_button.get_global_rect().has_point(event.position):
-			toggle_side_view()
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not OS.has_feature("mobile") and side_button.get_global_rect().has_point(event.position):
-			toggle_side_view()
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventKey and event.keycode == KEY_V and event.pressed and not event.echo:
-			toggle_side_view()
-			get_viewport().set_input_as_handled()
-			return
+	if orbit_button != null:
+		if event is InputEventScreenTouch and event.pressed and not event.canceled:
+			if handle_view_button(event.position):
+				get_viewport().set_input_as_handled()
+				return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not OS.has_feature("mobile"):
+			if handle_view_button(event.position):
+				get_viewport().set_input_as_handled()
+				return
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_V or event.keycode == KEY_F:
+				var next := ORBIT if event.keycode == KEY_V else FACE
+				set_view_mode(FOLLOW if view_mode == next else next)
+				get_viewport().set_input_as_handled()
+				return
 	super._input(event)
 
-func toggle_side_view() -> void:
-	side_view = not side_view
-	side_button.text = "FOLLOW VIEW" if side_view else "SIDE VIEW"
+func handle_view_button(point: Vector2) -> bool:
+	if orbit_button.get_global_rect().has_point(point):
+		set_view_mode(FOLLOW if view_mode == ORBIT else ORBIT)
+		return true
+	if face_button.get_global_rect().has_point(point):
+		set_view_mode(FOLLOW if view_mode == FACE else FACE)
+		return true
+	return false
+
+func set_view_mode(next: int) -> void:
+	view_mode = next
+	if next == ORBIT:
+		orbit_yaw = 1.15
+		orbit_pitch = 0.12
+	elif next == FACE:
+		orbit_yaw = PI
+		orbit_pitch = 0.0
+	orbit_button.text = "СЗАДИ" if view_mode == ORBIT else "ОБЗОР 360°"
+	face_button.text = "СЗАДИ" if view_mode == FACE else "ЛИЦО"
+	mode_hint.text = "MERMAID PLAYTEST / V2" if view_mode == FOLLOW else "Проведи пальцем, чтобы обойти русалку"
+
+func drag(id: int, point: Vector2) -> void:
+	if view_mode == FOLLOW or roles.get(id) != "look":
+		super.drag(id, point)
+		return
+	var old: Vector2 = fingers.get(id, point)
+	for other in fingers:
+		if other != id and roles.get(other) == "look":
+			super.drag(id, point)
+			return
+	fingers[id] = point
+	var motion := point - old
+	orbit_yaw = wrapf(orbit_yaw - motion.x * 0.008, -PI, PI)
+	orbit_pitch = clampf(orbit_pitch + motion.y * 0.005, -0.66, 0.78)
 
 func _process(delta: float) -> void:
 	super._process(delta)
 	if swimmer != null:
 		update_mermaid_view(delta)
 
+func bend_bone(bone_key: String, world_in_rig: Vector3, radians: float) -> void:
+	var bone := int(arm_ids.get(bone_key, -1))
+	if bone < 0:
+		return
+	var basis := mermaid_rig.get_bone_global_pose(bone).basis.orthonormalized()
+	var local_axis := basis.inverse() * world_in_rig
+	var current := mermaid_rig.get_bone_pose_rotation(bone)
+	mermaid_rig.set_bone_pose_rotation(bone, (current * Quaternion(local_axis.normalized(), radians)).normalized())
+
+func animate_arms(delta: float) -> void:
+	if mermaid_rig == null:
+		return
+	stroke_clock += delta * lerpf(2.6, 4.8, pace)
+	for side in ["L", "R"]:
+		var sign_side := 1.0 if side == "L" else -1.0
+		var phase := stroke_clock + (PI if side == "R" else 0.0)
+		var sweep := sin(phase) * lerpf(0.07, 0.23, pace)
+		var elbow := 0.10 + (cos(phase - 0.42) + 1.0) * lerpf(0.055, 0.15, pace)
+		bend_bone("UpperArm_" + side, Vector3.RIGHT, sweep)
+		bend_bone("UpperArm_" + side, Vector3.BACK, sign_side * (0.035 + surface_blend * 0.11))
+		bend_bone("Forearm_" + side, Vector3.RIGHT, -elbow)
+		bend_bone("Hand_" + side, Vector3.RIGHT, sin(phase - 0.73) * 0.075)
+	bend_bone("Head", Vector3.RIGHT, -0.28 * face_mix * (1.0 - surface_blend))
+
 func update_mermaid_view(delta: float) -> void:
-	var on_surface := camera.position.y > 17.45
+	var frame_blend := 1.0 - exp(-6.0 * delta)
+	var surface_amount := smoothstep(17.0, 18.12, camera.position.y)
+	surface_blend = lerpf(surface_blend, surface_amount, frame_blend)
 	var speed := clampf(velocity.length() / 4.5, 0.0, 1.0)
-	pace = lerpf(pace, speed, 1.0 - exp(-5.0 * delta))
-	swim_clip.speed_scale = lerpf(0.48, 1.16, pace)
-	swimmer.position = camera.position + Vector3.DOWN * (0.40 if not on_surface else 0.80)
-	swimmer.position.y = clampf(swimmer.position.y, 1.05, 17.22)
-	var tilt := clampf(pitch, -0.66, 0.66) * lerpf(0.30, 0.90, pace)
-	swimmer.basis = Basis.from_euler(Vector3(tilt, yaw, 0))
-	# The source rig is standing with +Y toward the head. Roll the entire rig
-	# into a forward swimming pose without touching its bone animation.
-	pose_pivot.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, lerpf(1.23, 1.48, pace))
-	view_mix = lerpf(view_mix, 1.0 if side_view else 0.0, 1.0 - exp(-6.0 * delta))
-	var horizontal := Basis(Vector3.UP, yaw)
-	var orbit := horizontal * (Basis(Vector3.UP, view_mix * 1.30) * Vector3(0.64, 0.90, 2.80))
-	if on_surface:
-		orbit.y = 2.25
-	follow_camera.position = swimmer.position + orbit
-	var target := swimmer.position + horizontal * Vector3(0, 0.02, lerpf(-1.48, -0.11, view_mix))
-	target.y += tan(pitch) * lerpf(2.10, 0.21, view_mix)
+	pace = lerpf(pace, speed, frame_blend)
+	view_mix = lerpf(view_mix, 0.0 if view_mode == FOLLOW else 1.0, frame_blend)
+	face_mix = lerpf(face_mix, 1.0 if view_mode == FACE else 0.0, frame_blend)
+	shown_yaw = lerp_angle(shown_yaw, orbit_yaw if view_mode != FOLLOW else 0.0, frame_blend)
+	shown_pitch = lerpf(shown_pitch, orbit_pitch if view_mode != FOLLOW else 0.0, frame_blend)
+
+	var underwater_center := clampf(camera.position.y - 0.37, 1.15, 16.93)
+	swimmer.position = Vector3(camera.position.x, lerpf(underwater_center, 17.40, surface_blend), camera.position.z)
+	var tilt := clampf(pitch, -0.66, 0.66) * lerpf(0.30, 0.90, pace) * (1.0 - surface_blend)
+	swimmer.basis = Basis.from_euler(Vector3(tilt, yaw, 0.0))
+	pose_pivot.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, lerpf(lerpf(1.22, 1.46, pace), 0.15, surface_blend))
+	swim_clip.speed_scale = lerpf(0.50, 1.15, pace)
+	swim_clip.advance(delta)
+	animate_arms(delta)
+	for material in moon_materials:
+		material.emission_energy_multiplier = night17 * surface_blend * (0.55 + 0.055 * sin(stroke_clock * 1.3))
+
+	var heading := Basis(Vector3.UP, yaw)
+	var follow := Vector3(0.65, 1.03, 3.55)
+	var globe := Basis(Vector3.UP, shown_yaw) * Vector3(0, 3.49 * sin(shown_pitch) + 0.25, 3.49 * cos(shown_pitch))
+	var center := swimmer.position
+	var target := center + heading * Vector3(0, 0.04 + tan(pitch) * 1.3, -1.48)
+	target = target.lerp(center + Vector3.UP * 0.08, view_mix)
+	var offset := heading * follow.lerp(globe, view_mix)
+	offset.y += surface_blend * 0.48
+	var view_pos := center + offset
+	var head := center + pose_pivot.global_basis.y.normalized() * 1.03
+	var head_id := int(arm_ids.get("Head", -1))
+	if mermaid_rig != null and head_id >= 0:
+		head = mermaid_rig.to_global(mermaid_rig.get_bone_global_pose(head_id).origin)
+		head += pose_pivot.global_basis.y.normalized() * 0.13
+	# Face inspection moves a little in front of and below the head while diving.
+	var face_angle := Basis(Vector3.UP, shown_yaw)
+	var face_offset := heading * (face_angle * Vector3(0, lerpf(-0.43, 0.10, surface_blend) + shown_pitch * 0.58, 1.40))
+	view_pos = view_pos.lerp(head + face_offset, face_mix)
+	target = target.lerp(head, face_mix)
+	view_pos.y = maxf(view_pos.y, 0.56)
+	if surface_blend > 0.80:
+		view_pos.y = maxf(view_pos.y, 17.68)
+	follow_camera.position = view_pos
 	follow_camera.look_at(target)
-	follow_camera.fov = clampf(camera.fov - 8.0, 43.0, 76.0)
+	follow_camera.fov = lerpf(clampf(camera.fov - 7.0, 43.0, 76.0), 43.0, face_mix)
