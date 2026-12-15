@@ -25,6 +25,11 @@ var shown_yaw := 0.0
 var shown_pitch := 0.0
 var pace := 0.0
 var stroke_clock := 0.0
+var body_heading := 0.0
+var body_elevation := 0.0
+var has_position_sample := false
+var previous_swim_position := Vector3.ZERO
+var swim_motion := Vector3.ZERO
 var surface_blend := 0.0
 
 func _ready() -> void:
@@ -55,6 +60,7 @@ func _ready() -> void:
 	orbit_button = make_inspect_button(controls, 145.0)
 	face_button = make_inspect_button(controls, 194.0)
 	set_view_mode(FOLLOW)
+	body_heading = yaw
 	update_mermaid_view(0.0)
 
 func make_inspect_button(controls: Control, offset: float) -> Button:
@@ -159,6 +165,8 @@ func handle_view_button(point: Vector2) -> bool:
 
 func set_view_mode(next: int) -> void:
 	view_mode = next
+	if next != FOLLOW:
+		release_stick()
 	if next == ORBIT:
 		orbit_yaw = 1.15
 		orbit_pitch = 0.12
@@ -167,11 +175,20 @@ func set_view_mode(next: int) -> void:
 		orbit_pitch = 0.0
 	orbit_button.text = "СЗАДИ" if view_mode == ORBIT else "ОБЗОР 360°"
 	face_button.text = "СЗАДИ" if view_mode == FACE else "ЛИЦО"
-	mode_hint.text = "MERMAID PLAYTEST / V3" if view_mode == FOLLOW else "Проведи пальцем, чтобы обойти русалку"
+	mode_hint.text = "V4 · Наклони взгляд и плыви вперёд" if view_mode == FOLLOW else "Проведи пальцем, чтобы обойти русалку"
+
+func update_stick(point: Vector2) -> void:
+	super.update_stick(point)
+	var amount := hud.stick.length()
+	hud.stick = hud.stick.normalized() * clampf((amount - 0.12) / 0.88, 0.0, 1.0)
 
 func drag(id: int, point: Vector2) -> void:
 	if view_mode == FOLLOW or roles.get(id) != "look":
+		var old_pitch := pitch
 		super.drag(id, point)
+		if roles.get(id) == "look":
+			# Keep the depth response predictable, without near-vertical steering.
+			pitch = clampf(old_pitch + (pitch - old_pitch) * 0.85, -0.94, 0.94)
 		return
 	var old: Vector2 = fingers.get(id, point)
 	for other in fingers:
@@ -231,8 +248,22 @@ func update_mermaid_view(delta: float) -> void:
 	var frame_blend := 1.0 - exp(-6.0 * delta)
 	var surface_amount := smoothstep(17.0, 18.12, camera.position.y)
 	surface_blend = lerpf(surface_blend, surface_amount, frame_blend)
-	var speed := clampf(velocity.length() / 4.5, 0.0, 1.0)
+	var motion := Vector3.ZERO
+	if delta > 0.0 and has_position_sample:
+		motion = ((camera.position - previous_swim_position) / delta).limit_length(4.8)
+	previous_swim_position = camera.position
+	has_position_sample = true
+	swim_motion = swim_motion.lerp(motion, frame_blend)
+	var speed := clampf(swim_motion.length() / 4.5, 0.0, 1.0)
+	var planar := Vector2(swim_motion.x, swim_motion.z)
+	if planar.length() > 0.22:
+		body_heading = lerp_angle(body_heading, atan2(-planar.x, -planar.y), 1.0 - exp(-9.0 * delta))
+	var desired_elevation := 0.0
+	if swim_motion.length() > 0.16:
+		desired_elevation = clampf(atan2(swim_motion.y, planar.length()), -1.31, 1.12)
+	body_elevation = lerpf(body_elevation, desired_elevation, 1.0 - exp(-8.0 * delta))
 	pace = lerpf(pace, speed, frame_blend)
+	stroke_clock += delta
 	view_mix = lerpf(view_mix, 0.0 if view_mode == FOLLOW else 1.0, frame_blend)
 	face_mix = lerpf(face_mix, 1.0 if view_mode == FACE else 0.0, frame_blend)
 	shown_yaw = lerp_angle(shown_yaw, orbit_yaw if view_mode != FOLLOW else 0.0, frame_blend)
@@ -240,19 +271,23 @@ func update_mermaid_view(delta: float) -> void:
 
 	var underwater_center := clampf(camera.position.y - 0.37, 1.15, 16.93)
 	swimmer.position = Vector3(camera.position.x, lerpf(underwater_center, 17.23, surface_blend), camera.position.z)
-	var tilt := clampf(pitch, -0.66, 0.66) * lerpf(0.30, 0.90, pace) * (1.0 - surface_blend)
-	swimmer.basis = Basis.from_euler(Vector3(tilt, yaw, 0.0))
-	pose_pivot.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, lerpf(lerpf(1.22, 1.46, pace), 0.15, surface_blend))
+	# The model's head axis is local +Y. Rotate that axis into the swim
+	# direction first, then ease toward the upright pose at the surface.
+	var diving := smoothstep(0.15, 0.90, -swim_motion.y)
+	var upright := surface_blend * (1.0 - diving)
+	var elevation := lerpf(body_elevation + lerpf(0.16, 0.0, pace), 1.36, upright)
+	swimmer.basis = Basis(Vector3.UP, body_heading) * Basis(Vector3.RIGHT, elevation)
+	pose_pivot.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI * 0.5)
 	swim_clip.speed_scale = lerpf(0.50, 1.15, pace)
 	swim_clip.advance(delta)
 	for material in moon_materials:
 		material.emission_energy_multiplier = night17 * surface_blend * (0.30 + 0.025 * sin(stroke_clock * 1.3))
 
-	var heading := Basis(Vector3.UP, yaw)
-	var follow := Vector3(0.65, 1.03, 3.55)
+	var heading := Basis(Vector3.UP, lerp_angle(yaw, body_heading, view_mix))
+	var follow := Vector3(0.55, 0.95 - sin(pitch) * 1.45, 3.85)
 	var globe := Basis(Vector3.UP, shown_yaw) * Vector3(0, 3.49 * sin(shown_pitch) + 0.25, 3.49 * cos(shown_pitch))
 	var center := swimmer.position
-	var target := center + heading * Vector3(0, 0.04 + tan(pitch) * 1.3, -1.48)
+	var target := center + heading * Vector3(0, 0.10 + sin(pitch) * 0.92, -0.68)
 	target = target.lerp(center + Vector3.UP * 0.08, view_mix)
 	var offset := heading * follow.lerp(globe, view_mix)
 	offset.y += surface_blend * 0.48
